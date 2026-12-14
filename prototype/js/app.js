@@ -63,7 +63,9 @@ window.googleLogin=googleLogin; window.addAllowed=addAllowed; window.removeAllow
 window.setAmt=setAmt;
 window.openStocktake=openStocktake; window.finishStocktake=finishStocktake;
 window.setStockAt=setStockAt; window.setStockArea=setStockArea;
-window.toggleAreaDone=toggleAreaDone; window.bindStock=bindStock;
+window.bumpStockAt=bumpStockAt; window.setStockQ=setStockQ;
+window.retryStock=retryStock; window.closeStockRound=closeStockRound;
+window.bindStock=bindStock;
 window.openBook=openBook; window.bfield=bfield; window.bPane=bPane; window.closeBook=closeBook;
 window.saveBook=saveBook; window.deleteBook=deleteBook; window.stockIn=stockIn;
 window.toggleStockBox=toggleStockBox; window.bStockTotal=bStockTotal; window.pickBookPhoto=pickBookPhoto;
