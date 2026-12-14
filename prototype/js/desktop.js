@@ -166,7 +166,7 @@ function deskTodoView(){
       <td class="sname">${s.name}</td>
       <td>${teacherName(s.t)||'未指派'}</td>
       <td class="c"><span class="badge ${planClass(s.plan)}">${s.plan}</span></td>
-      <td class="c att">${s.attended}</td>
+      <td class="c att">${attHtml(s)}</td>
       <td class="c">${fmtDate(s.pay)}</td>
       <td class="note">${s.note||'—'}</td></tr>`;
   });

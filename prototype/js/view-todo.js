@@ -3,8 +3,9 @@ function todoView(){
   if(isDesk()) return deskTodoView();         // 桌機版：老師改成一欄，另補上次繳費
   const due = DB.students.filter(isDue);
   if(!due.length) return `<div class="empty todo-empty">目前沒有即將上完的學生 🎉</div>`;
+  // 不放「點學生即可記繳費」那行說明 —— 第一次有用，之後每天都擋著一行。
+  // 分母和進度條本身就在暗示這一列可以處理。
   let html = `<div class="addbar"><button class="addstu" onclick="exportTodo()">⬇ 匯出待繳名單</button></div>
-    <div class="hint2">點學生即可<b class="t-primary">記繳費</b>（記後已上堂數自動扣方案堂數）</div>
     <table class="dtable todo">
     <colgroup><col><col><col><col></colgroup>
     <thead><tr>
@@ -19,7 +20,7 @@ function todoView(){
       html += `<tr class="clickable" onclick="openPay('${s.id}')">
         <td class="sname">${s.name}</td>
         <td class="c"><span class="badge ${planClass(s.plan)}">${s.plan}</span></td>
-        <td class="c att">${s.attended}</td>
+        <td class="c att">${attHtml(s)}</td>
         <td class="note">${s.note||'—'}</td>
       </tr>`;
     });

@@ -50,7 +50,15 @@ main{flex:1; padding:12px 12px 84px; overflow-y:auto;}
 .dtable tr.ghead td{background:var(--tint); color:var(--primary-d); font-weight:800; font-size:14px; padding:7px 8px; border-top:none;}
 .dtable tr.notified td{background:var(--green-bg);}
 .dtable .sname{font-weight:600;}
-.dtable .att{font-weight:800; color:var(--red); font-size:17px;}
+/* 已上堂數：大數字 ＋ 灰分母 ＋ 一條細進度條。
+   紅色留給真的快上完的（isDue），其餘用一般字色 —— 全部標紅等於沒分級。 */
+.dtable .att{font-weight:800; font-size:17px; line-height:1.15; white-space:nowrap;}
+.att-n{font-size:17px; font-weight:800; font-variant-numeric:tabular-nums;}
+.att-t{font-size:11px; font-weight:400; color:var(--muted); font-variant-numeric:tabular-nums;}
+.att-bar{display:block; height:3px; border-radius:99px; background:var(--fill);
+  overflow:hidden; margin:3px auto 0; max-width:46px;}
+.att-bar i{display:block; height:100%; border-radius:99px; background:var(--primary);}
+.att-bar.hot i{background:var(--red);}
 .dtable .badge{font-size:11px; padding:2px 6px;}
 .dtable .note{color:var(--meta); font-size:12.5px; line-height:1.35;}
 /* 共用：新增列按鈕（核對 / 租借） */
