@@ -326,9 +326,11 @@ function deskSettingBooks(){
       <td class="sname">${b.name}</td>
       <td class="c">${b.price!=null?'$'+b.price.toLocaleString():'—'}</td>
       <td class="c bqty">${b.qty}</td>
+      <td class="c-loc">${bookLocHtml(b)}</td>
       <td class="note">${b.note||'—'}</td></tr>`).join('');
   return head+`<table class="dtable set-tbl book-tbl"><thead><tr>
-      <th></th><th>課本名稱</th><th class="c">售價</th><th class="c">數量</th><th class="col-note">備註</th>
+      <th></th><th>課本名稱</th><th class="c">售價</th><th class="c">數量</th>
+      <th>放在哪</th><th class="col-note">備註</th>
     </tr></thead><tbody>${rows}</tbody></table>`;
 }
 function deskSettingView(){

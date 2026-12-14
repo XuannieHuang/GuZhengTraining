@@ -59,9 +59,10 @@ function toggleTeacher(id){
   render(); toast(`${t.name} 已${t.active?'啟用':'停用'}`);
 }
 
-/* 課本區段（手機版）：卡片列，依書名排。
-   書不綁定存放位置 —— 同一本常常分散在兩三個地方，綁上去那個標籤就會說謊。
-   位置只在盤點時當動線用。桌機版在 js/desktop.js，改成表格。 */
+/* 課本區段（手機版）：卡片列，照盤點表的順序排（books.sort）。
+   位置是盤點時順手存的 by_area，每一段固定欄寬 —— 「書架 6」跟「書架 12」
+   字寬不同，不固定的話第二段每一列都錯開，視線要重找。
+   桌機版在 js/desktop.js，改成表格。 */
 function booksSection(){
   const list=DB.books.slice().sort(byBookSort);
   const head=`<div class="set-head"><div class="section-title">課本（${list.length}）</div>
@@ -72,7 +73,7 @@ function booksSection(){
   if(!list.length) return head+`<div class="empty sm">尚未建立課本</div>`;
   return head + list.map(b=>`<div class="card setrow" onclick="openBook('${b.id}')"><div class="row">
       ${bookThumb(b)}
-      <div class="grow"><b>${b.name}</b>${b.note?`<div class="meta">${b.note}</div>`:''}</div>
+      <div class="grow"><b>${b.name}</b>${bookLocHtml(b)}${b.note?`<div class="meta">${b.note}</div>`:''}</div>
       <div class="tac"><div class="bqty">${b.qty}</div>
         <div class="meta">${b.price!=null?'$'+b.price.toLocaleString():'—'}</div></div>
     </div></div>`).join('');

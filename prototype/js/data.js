@@ -20,7 +20,18 @@ function mapStudent(r){ return { id:r.id, t:r.teacher_id, name:r.name, inst:r.in
 function studentName(id){ const s=DB.students.find(x=>x.id===id); return s?s.name:''; }
 function mapBook(r){ return { id:r.id, name:r.name, price:r.price, qty:r.qty||0,
   photo:r.photo_path||'', note:r.note||'', sort:r.sort,
+  // 盤點用：byArea 同時是清單上顯示的位置；countedAt 有值＝這一輪點過了
+  byArea:r.by_area||null, countedAt:r.counted_at||null,
+  countBase:r.count_base==null?null:r.count_base, countMoveId:r.count_move_id||null,
   active:r.active!==false, deleted:!!r.deleted_at }; }
+/* 清單上的位置：「書架 6 · 右教室 5」拆成一段一段，每段各佔一個固定欄位。
+   主位置深色、其他位置灰色；沒盤過就沒有位置。 */
+function bookLocHtml(b){
+  if(!b.byArea) return '<span class="bloc"></span>';
+  const segs = BOOK_AREAS.filter(a=>b.byArea[a] != null)
+    .map((a,i)=>`<span class="${i?'s2':'s1'}">${a} ${b.byArea[a]}</span>`);
+  return `<span class="bloc">${segs.join('')}</span>`;
+}
 /* 課本清單一律照 books.sort（＝盤點表 Excel 的列順序），盤點時手上的紙本
    才對得起來。sort 是空的（App 裡新建、還沒排過的）排在最後面。 */
 function byBookSort(a, b){

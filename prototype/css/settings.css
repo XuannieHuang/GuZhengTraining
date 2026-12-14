@@ -34,31 +34,92 @@
   color:var(--red); text-decoration:underline; text-underline-offset:3px; cursor:pointer;}
 
 /* ── 盤點 ── */
-.st-bar{display:flex; align-items:flex-end; gap:10px; margin:0 2px 12px;}
-.st-date{flex:0 0 auto; font-size:12px; color:var(--muted);}
-.st-date .inp{margin-top:4px; width:auto; min-width:150px;}
-.st-done{flex:1 1 auto; white-space:nowrap;}
-.st-row{display:flex; align-items:center; gap:10px; padding:10px 12px;
-  border-bottom:1px solid var(--line);}
+/* 盤點列：固定欄寬的格線。用 flex 的話「合計 11／這輪前 11」比
+   「合計 3／這輪前 8」寬，右邊的差異欄就整欄歪掉，每一列的位置都在跳。 */
+.st-row{display:grid; grid-template-columns:30px minmax(0,1fr) 88px 62px 30px;
+  align-items:center; gap:8px; padding:9px 10px; border-bottom:1px solid var(--line);}
 .st-row:last-child{border-bottom:0;}
 .st-row.diff{background:#fffbeb;}
-.st-row .grow{min-width:0;}
-.st-row .name{font-size:15px; font-weight:600;}
-.st-book{flex:0 0 auto; font-size:12px; color:var(--muted); white-space:nowrap;}
-.st-book b{font-size:15px; color:var(--ink); font-variant-numeric:tabular-nums;}
-.st-row .num{flex:0 0 auto;}
-.st-diff{flex:0 0 42px; text-align:right; font-size:15px; font-weight:800;
+/* 書名可以折兩行 —— 盤點時看不全書名會點錯本，比省高度重要 */
+.st-row .name{min-width:0; font-size:14px; font-weight:600; line-height:1.3;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
+.st-row .bthumb{width:30px; height:38px;}
+.st-stp{display:flex; align-items:center; border:1px solid var(--line);
+  border-radius:9px; overflow:hidden; background:var(--card);}
+.st-stp button{border:0; background:var(--fill); color:var(--ink); width:25px; height:32px;
+  font:inherit; font-size:16px; font-weight:700; cursor:pointer; line-height:1;}
+.st-stp button:active{background:var(--tint); color:var(--primary-d);}
+.st-stp input{width:36px; min-width:0; height:32px; border:0; text-align:center; font:inherit;
+  font-family:inherit; font-weight:700; font-size:15px; background:var(--card); color:var(--ink);
+  font-variant-numeric:tabular-nums; -moz-appearance:textfield;}
+.st-stp input::-webkit-outer-spin-button,
+.st-stp input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0;}
+.st-stp input::placeholder{color:var(--line);}
+.st-sum{text-align:right; font-size:10px; color:var(--muted); line-height:1.35;
+  white-space:nowrap; font-variant-numeric:tabular-nums;}
+.st-sum b{display:block; font-size:12px; color:var(--ink); font-variant-numeric:tabular-nums;}
+.st-diff{text-align:right; font-size:14px; font-weight:800;
   font-variant-numeric:tabular-nums;}
-/* 盤點：區域分頁下的「這一區點完了」勾選 */
-.st-doneflag{display:flex; align-items:center; gap:8px; margin:0 4px 10px;
-  font-size:13px; font-weight:600; color:var(--primary-d); cursor:pointer;}
-.st-doneflag input{width:18px; height:18px; accent-color:var(--primary); cursor:pointer;}
-/* 已點過的沉到這條線下面。線本身就是進度：上面＝還沒點 */
+
+/* 已點過的沉到這條線下面。線本身就是進度：上面＝這一區還沒點的 */
 .st-sub{padding:7px 12px; background:var(--bg); border-top:1px solid var(--line);
   border-bottom:1px solid var(--line); font-size:12px; font-weight:700; color:var(--muted);}
 .st-sub.all{border-top:0; color:var(--primary-d); text-align:center;}
-.st-row .num::placeholder{color:var(--line);}
-.st-sum{flex:0 0 auto; display:flex; flex-direction:column; align-items:flex-end; gap:1px;
-  text-align:right; font-size:12px; color:var(--muted); white-space:nowrap;}
+
+/* 進度列：走到哪、送出去了沒，一直在眼前。
+   失敗不是跳一下就消失的 toast —— 連填幾十格時那種提示很容易錯過。 */
+.st-prog{display:flex; align-items:center; gap:9px; padding:9px 2px 11px;}
+.st-cnt{flex:0 0 auto; font-size:13px; font-weight:700; font-variant-numeric:tabular-nums;}
+.st-bar2{flex:1 1 auto; height:5px; border-radius:99px; background:var(--fill); overflow:hidden;}
+.st-bar2 i{display:block; height:100%; background:var(--primary); border-radius:99px;
+  transition:width .25s ease;}
+.st-sync{flex:0 0 auto; font-size:11px; color:var(--muted);}
+.st-sync.wait{color:var(--amber);}
+button.st-sync{border:0; background:none; font:inherit; font-size:11px; padding:0; cursor:pointer;}
+button.st-sync.bad{color:var(--red); font-weight:700;
+  text-decoration:underline; text-underline-offset:2px;}
+
+.st-srch{margin-bottom:9px;}
+.st-chips{display:flex; gap:6px; margin-bottom:10px;}
+.st-chip{flex:1 1 0; min-width:0; border:0; border-radius:10px; padding:7px 4px;
+  font:inherit; background:var(--fill); color:var(--muted); cursor:pointer; line-height:1.25;}
+.st-chip.on{background:var(--primary); color:#fff;}
+.st-chip b{display:block; font-size:13px; font-weight:700;}
+.st-chip span{display:block; font-size:10px; opacity:.85; font-variant-numeric:tabular-nums;}
+.st-foot{padding:14px 0 4px;}
+
+/* 完成這一輪之後的回顧。資料早就存進去了，這張只是看這一輪盤出什麼。 */
+.st-rv{padding:2px 0;}
+.st-rv h4{margin:0 0 11px; font-size:16px; font-weight:700;}
+.st-rvstat{display:flex; gap:7px; margin-bottom:13px;}
+.st-rvstat > div{flex:1 1 0; min-width:0; border:1px solid var(--line); border-radius:10px;
+  padding:9px 6px; text-align:center; background:var(--card);}
+.st-rvstat b{display:block; font-size:20px; font-weight:800; line-height:1.25;
+  font-variant-numeric:tabular-nums;}
+.st-rvstat span{font-size:10px; color:var(--muted);}
+.st-rvstat .hi b{color:var(--amber);}
+.st-rvlist{border:1px solid var(--line); border-radius:12px; overflow:hidden;
+  margin-bottom:12px; background:var(--card);}
+/* 跟盤點列同一套格線：異動和差異落在同一條直線，兩個畫面切換時欄位不會跳 */
+.st-rvrow{display:grid; grid-template-columns:minmax(0,1fr) 62px 30px;
+  align-items:center; gap:8px; padding:9px 10px; border-bottom:1px solid var(--line);
+  font-size:13px;}
+.st-rvrow:last-child{border-bottom:0;}
+.st-rvrow .name{min-width:0; font-weight:600; overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap;}
+.st-rvrow .mv{text-align:right; font-size:12px; color:var(--muted); white-space:nowrap;
+  font-variant-numeric:tabular-nums;}
+.st-rvrow .mv b{color:var(--ink);}
+.st-rvnote{font-size:12px; color:var(--muted); background:var(--fill); border-radius:10px;
+  padding:10px 12px; margin-bottom:12px; line-height:1.6;}
+
+/* 課本清單的位置：純文字，每一段固定欄寬、靠左。
+   「書架 6」跟「書架 12」字寬不同，不固定的話第二段每一列都錯開。 */
+.bloc{display:grid; grid-auto-flow:column; grid-auto-columns:62px; gap:4px;
+  justify-items:start; overflow:hidden; font-size:11px; line-height:1.5;
+  font-variant-numeric:tabular-nums; white-space:nowrap;}
+.bloc .s1{color:var(--meta); font-weight:700;}
+.bloc .s2{color:var(--muted);}
+.bloc:empty{display:none;}
 .st-sum .st-t{color:var(--muted);}
 .st-sum .st-t b{font-size:17px; color:var(--ink); font-variant-numeric:tabular-nums; margin-left:3px;}

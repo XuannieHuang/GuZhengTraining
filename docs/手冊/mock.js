@@ -61,11 +61,21 @@
   ];
 
   const BOOKS = [
-    { id: 'b1', name: '範例教本 一', price: 350, qty: 12, sort: 1, photo: '', note: '', active: true, deleted: false },
-    { id: 'b2', name: '範例教本 二', price: 350, qty: 8,  sort: 2, photo: '', note: '缺貨中', active: true, deleted: false },
-    { id: 'b3', name: '範例教本 三', price: 380, qty: 6,  sort: 3, photo: '', note: '', active: true, deleted: false },
-    { id: 'b4', name: '範例入門',   price: 420, qty: 5,  sort: 4, photo: '', note: '', active: true, deleted: false },
-    { id: 'b5', name: '範例練習簿', price: 180, qty: 0,  sort: 5, photo: '', note: '待補貨', active: true, deleted: false },
+    { id:'b1', name:'範例教本 一', price:350, qty:12, sort:1, photo:'', note:'',
+      byArea:{'書架':6,'右教室':6}, countedAt:null, countBase:null, countMoveId:null,
+      active:true, deleted:false },
+    { id:'b2', name:'範例教本 二', price:350, qty:8,  sort:2, photo:'', note:'缺貨中',
+      byArea:{'書架':8}, countedAt:null, countBase:null, countMoveId:null,
+      active:true, deleted:false },
+    { id:'b3', name:'範例教本 三', price:380, qty:6,  sort:3, photo:'', note:'',
+      byArea:{'書架':2,'左教室':4}, countedAt:null, countBase:null, countMoveId:null,
+      active:true, deleted:false },
+    { id:'b4', name:'範例入門',   price:420, qty:5,  sort:4, photo:'', note:'',
+      byArea:{'書架':5}, countedAt:null, countBase:null, countMoveId:null,
+      active:true, deleted:false },
+    { id:'b5', name:'範例練習簿', price:180, qty:0,  sort:5, photo:'', note:'待補貨',
+      byArea:null, countedAt:null, countBase:null, countMoveId:null,
+      active:true, deleted:false },
   ];
 
   const PLAN_ROWS = [
@@ -135,14 +145,17 @@
       { id: 'c2', student_id: 's1', from_teacher_id: null, to_teacher_id: 't2', changed_at: T(-400) },
     ],
   };
+  // 課本那兩張表在示範頁一律走假的：盤點是即時寫入的，示範頁要是接到真的連線，
+  // 在上面點兩下就寫進正式資料了。payments 只在桌機預覽頁吃假的 ——
+  // 手冊示範頁一吃，學生 modal 的繳費紀錄就變了，截圖跟著變。
+  const ALWAYS_FAKE = ['books', 'book_moves'];
   (function stubDb() {
-    // 只給桌機預覽頁（docs/rwd/demo.html）用。
-    // 手冊的示範頁不能吃這份假紀錄 —— 它一吃，手冊截圖就跟著變了。
-    if (!/\/rwd\//.test(location.pathname)) return;
     if (typeof sb === 'undefined' || !sb.from) return;
+    const onRwd = /\/rwd\//.test(location.pathname);
     const real = sb.from.bind(sb);
     sb.from = (table) => {
       if (!(table in FAKE)) return real(table);
+      if (!onRwd && ALWAYS_FAKE.indexOf(table) < 0) return real(table);
       let rows = FAKE[table].slice();
       const api = {
         select: () => api,
@@ -151,11 +164,19 @@
         order: () => api,
         limit: (n) => { rows = rows.slice(0, n); return api; },
         insert: () => api, update: () => api, delete: () => api,
+        not: () => api,
+        // 盤點即時存會用 .select('id').single() 拿新流水的 id
+        single: () => Promise.resolve({
+          data: rows[0] || { id: 'mock-' + Math.random().toString(16).slice(2) }, error: null }),
         then: (res, rej) => Promise.resolve({ data: rows, error: null }).then(res, rej),
       };
       return api;
     };
   })();
+
+  // today() 也要跟著凍結，否則「逾期」是拿真實日期判斷的 ——
+  // 過幾週再重拍截圖，租借頁會無端多出幾筆逾期，比對就跳假警報。
+  if (typeof window !== 'undefined') window.today = () => T(0);
 
   function paint() {
     DB.teachers = TEACHERS.map(t => Object.assign({}, t));
