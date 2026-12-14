@@ -8,7 +8,7 @@ let ME = '';
 let MY_EMAIL = '';
 let ALLOWED = [];   // 白名單 [{email,note}]
 let REPORTS = { payments:null, month:'' };   // lastCount 是「最後一次盤點日」，進報表時才載
-let ui = { screen:'login', tab:null, search:'', modal:null, loginMsg:'', rentTab:'active', showInact:false, evFilter:'all', evSearch:'' };
+let ui = { screen:'login', tab:null, search:'', modal:null, loginMsg:'', rentTab:'active', showInact:false, evFilter:'all', evSearch:'', rptFold:true };
 
 /* ---------- Supabase 欄位 <-> 畫面欄位 對應 ---------- */
 function mapTeacher(r){ return { id:r.id, name:r.name, role:r.role, inst:r.instruments||[], sort:r.sort, active:r.active!==false }; }

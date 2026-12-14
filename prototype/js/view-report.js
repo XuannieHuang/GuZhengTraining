@@ -26,28 +26,46 @@ function reportView(){
   const rOver    = DB.rentals.filter(r=>rentalState(r)==='overdue').length;
   const rSoon    = DB.rentals.filter(r=>rentalState(r)==='soon').length;
 
-  let html = `<div class="addbar"><button class="addstu" onclick="openEvents()">✎ 事件修正（補登／改錯／退費）</button></div>
-    <div class="section-title">📊 現況總覽</div>
+  // 數字照主題分塊：學生／器材／盤點／營收。
+  // 分塊之後每塊的卡片數自己決定版面 —— 奇數張時最後一張用 CSS 規則
+  // 自動填滿整列（見 report.css），以後增減卡片都不用再調。
+  // 顏色不拿來分主題（主題是標題的色條），只分「要不要注意」：
+  // 綠＝一般、黃＝本月到期、紅＝逾期／即將完課，跟租借頁用同一套。
+  let html = `<div class="addbar"><button class="addstu" onclick="openEvents()">✎ 事件修正（補登／改錯／退費）</button></div>`;
+
+  // ── 學生 ──
+  html += `${rptHead('學生', 's', '待辦', "go('todo')")}
     <div class="stat-grid">
-      <div class="stat"><div class="v">${inschool}</div><div class="l">上課中學生（含新生 ${newbie}）</div></div>
-      <div class="stat"><div class="v red">${dueCnt}</div><div class="l">本期即將完課待繳</div></div>
-      <div class="stat"><div class="v">${rActive}</div><div class="l">器材租賃中</div></div>
-      <div class="stat"><div class="v amber">${rOver}+${rSoon}</div><div class="l">器材逾期＋本月到期</div></div>
-      ${bookStatCard()}
+      ${rptCard(inschool, `在學中${newbie?`（新生 ${newbie}）`:''}`, '', "go('check')")}
+      ${rptCard(dueCnt, '即將完課', dueCnt?'red':'', "go('todo')")}
+    </div>`;
+  // 授課老師學生數：加起來就是「在學中」，攤開等於同一個數字講兩次 —— 收合起來
+  html += `<button class="rpt-fold${ui.rptFold?'':' open'}" type="button" onclick="toggleRptFold()"
+      aria-expanded="${!ui.rptFold}">
+      <span class="car">▶</span>授課老師學生數<span class="cnt">${activeTeachers().length} 位老師</span></button>`;
+  if(!ui.rptFold){
+    html += `<table class="dtable rpt-t1"><colgroup><col><col></colgroup>
+      <thead><tr><th>老師</th><th class="c">在學人數</th></tr></thead><tbody>`;
+    activeTeachers().forEach(t=>{
+      const n=DB.students.filter(s=>s.t===t.id && isActive(s)).length;
+      html+=`<tr><td class="sname">${t.name}${t.role}</td><td class="c rpt-count">${n}</td></tr>`;
+    });
+    html+=`</tbody></table>`;
+  }
+
+  // ── 器材 ──
+  html += `${rptHead('器材', 'e', '租借', "go('rental')")}
+    <div class="stat-grid">
+      ${rptCard(rActive, '租賃中', '', "go('rental')")}
+      ${rptCard(rSoon, '本月到期', rSoon?'amber':'', "go('rental')")}
+      ${rptCard(rOver, '逾期', rOver?'red':'', "go('rental')")}
     </div>`;
 
-  // 各老師在學學生數
-  html += `<div class="section-title">各老師在學學生數</div><table class="dtable rpt-t1">
-    <colgroup><col><col></colgroup>
-    <thead><tr><th>老師</th><th class="c">在學人數</th></tr></thead><tbody>`;
-  activeTeachers().forEach(t=>{
-    const n=DB.students.filter(s=>s.t===t.id && isActive(s)).length;
-    html+=`<tr><td class="sname">${t.name}${t.role}</td><td class="c rpt-count">${n}</td></tr>`;
-  });
-  html+=`</tbody></table>`;
+  // ── 盤點 ──
+  html += bookBlock();
 
   // ── 月營收 ──
-  html += `<div class="section-title">💰 營收</div>
+  html += `${rptHead('營收', 'm')}
     <div class="month-nav">
       <button onclick="setReportMonth(-1)">‹</button>
       <span class="ml">${monthLabel(REPORTS.month)}</span>
@@ -134,16 +152,33 @@ function reportView(){
 
 /* 現況總覽的課本卡：庫存本數 ＋ 最後盤點日。
    超過一個月沒盤點變琥珀色提醒；完全沒建課本就不顯示這張卡。 */
-function bookStatCard(){
+/* 區塊標題：一條細色條 ＋ 區名，右邊一個入口。
+   色條比 emoji 安靜，四塊各一個顏色，捲動時知道換主題了。 */
+function rptHead(name, tone, goLabel, goFn){
+  return `<div class="rpt-sec s-${tone}"><span class="bar"></span>${name}${
+    goLabel ? `<button class="go" type="button" onclick="${goFn}">${goLabel} ›</button>` : ''}</div>`;
+}
+/* 卡片：大數字 ＋ 一行說明 ＋ 可點的箭頭。tone 空＝一般（綠），amber／red＝要注意 */
+function rptCard(v, label, tone, fn){
+  return `<button class="stat${tone?' '+tone:''}" type="button" onclick="${fn}">
+    <span class="v">${v}</span><span class="l">${label}</span></button>`;
+}
+function toggleRptFold(){ ui.rptFold = !ui.rptFold; render(); }
+
+/* 盤點那一塊：庫存總數 ＋ 最後盤點日。太久沒盤點才變琥珀。 */
+function bookBlock(){
   if(!DB.books.length) return '';
   const total = DB.books.reduce((s,b)=>s+(b.qty||0),0);
   const last  = REPORTS.lastCount;            // undefined = 還沒載，null = 沒盤過
-  let sub = '尚未盤點', stale = true;
+  let when = '—', tone = 'amber';
   if(last){
     const days = Math.round((Date.now() - new Date(last).getTime()) / 86400000);
-    stale = days > 31;
-    sub = '最後盤點 ' + fmtDate(last);
-  }else if(last===undefined){ sub='讀取中…'; stale=false; }
-  return `<div class="stat"><div class="v ${stale?'amber':''}">${total}</div>
-    <div class="l">課本庫存（本）<span class="note-sub">${sub}</span></div></div>`;
+    tone = days > 31 ? 'amber' : '';
+    when = fmtDate(last);
+  }else if(last === undefined){ when = '…'; tone = ''; }
+  return `${rptHead('盤點', 'b', '盤點', 'openStocktake()')}
+    <div class="stat-grid">
+      ${rptCard(total, '課本庫存', '', "go('setting')")}
+      ${rptCard(when, '最後盤點日', tone, 'openStocktake()')}
+    </div>`;
 }
