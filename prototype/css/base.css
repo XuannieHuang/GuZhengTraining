@@ -123,13 +123,14 @@ body.modal-open #app main{overflow:hidden;}
 .dz-link{border:0; background:none; padding:6px; font:inherit; font-size:13px;
   color:var(--red); text-decoration:underline; text-underline-offset:3px; cursor:pointer;}
 /* 歷史清單：日期欄固定寬度才對得齊 */
-.histrow .hleft{display:flex; align-items:baseline; gap:10px; min-width:0; overflow:hidden;}
+.histrow .hleft{display:flex; align-items:baseline; gap:10px; min-width:0;}
 .histrow .hdate{flex:0 0 84px; color:var(--meta); font-variant-numeric:tabular-nums; white-space:nowrap;}
-/* 繳別（季繳／月繳 ×N）不准拆行。下面那條 overflow-wrap:anywhere 是為了
-   長英數字不撐出橫向捲動，但它會把中文詞的最小寬度算成「一個字」，
-   容器一窄「季繳」就被拆成兩行。 */
-.histrow .hleft .t-muted{flex:0 1 auto; white-space:nowrap; overflow:hidden;
-  text-overflow:ellipsis;}
+/* 繳別（季繳／月繳 ×N）不准拆行，也不准被切。
+   下面那條 overflow-wrap:anywhere 是為了長英數字不撐出橫向捲動，但它會把
+   中文詞的最小寬度算成「一個字」，容器一窄「季繳」就被拆成兩行 —— 擋掉它就好。
+   這一列是 space-between，日期＋繳別靠左、金額靠右，中間本來就空著一大片，
+   根本輪不到縮減或省略號。 */
+.histrow .hleft .t-muted{flex:0 0 auto; white-space:nowrap;}
 .chips{display:flex; gap:8px; flex-wrap:wrap;}
 .chipbtn{padding:8px 14px; border-radius:999px; border:1px solid var(--line); background:#fff;
   font-size:14px; font-weight:600; color:#475569; cursor:pointer;}
