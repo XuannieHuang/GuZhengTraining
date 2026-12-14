@@ -50,15 +50,10 @@ main{flex:1; padding:12px 12px 84px; overflow-y:auto;}
 .dtable tr.ghead td{background:var(--tint); color:var(--primary-d); font-weight:800; font-size:14px; padding:7px 8px; border-top:none;}
 .dtable tr.notified td{background:var(--green-bg);}
 .dtable .sname{font-weight:600;}
-/* 已上堂數：大數字 ＋ 灰分母 ＋ 一條細進度條。
-   紅色留給真的快上完的（isDue），其餘用一般字色 —— 全部標紅等於沒分級。 */
+/* 已上堂數：大數字 ＋ 灰分母。紅色留給真的快上完的（isDue）。 */
 .dtable .att{font-weight:800; font-size:17px; line-height:1.15; white-space:nowrap;}
 .att-n{font-size:17px; font-weight:800; font-variant-numeric:tabular-nums;}
 .att-t{font-size:11px; font-weight:400; color:var(--muted); font-variant-numeric:tabular-nums;}
-.att-bar{display:block; height:3px; border-radius:99px; background:var(--fill);
-  overflow:hidden; margin:3px auto 0; max-width:46px;}
-.att-bar i{display:block; height:100%; border-radius:99px; background:var(--primary);}
-.att-bar.hot i{background:var(--red);}
 .dtable .badge{font-size:11px; padding:2px 6px;}
 .dtable .note{color:var(--meta); font-size:12.5px; line-height:1.35;}
 /* 共用：新增列按鈕（核對 / 租借） */
@@ -128,8 +123,13 @@ body.modal-open #app main{overflow:hidden;}
 .dz-link{border:0; background:none; padding:6px; font:inherit; font-size:13px;
   color:var(--red); text-decoration:underline; text-underline-offset:3px; cursor:pointer;}
 /* 歷史清單：日期欄固定寬度才對得齊 */
-.histrow .hleft{display:flex; align-items:baseline; gap:10px; min-width:0;}
+.histrow .hleft{display:flex; align-items:baseline; gap:10px; min-width:0; overflow:hidden;}
 .histrow .hdate{flex:0 0 84px; color:var(--meta); font-variant-numeric:tabular-nums; white-space:nowrap;}
+/* 繳別（季繳／月繳 ×N）不准拆行。下面那條 overflow-wrap:anywhere 是為了
+   長英數字不撐出橫向捲動，但它會把中文詞的最小寬度算成「一個字」，
+   容器一窄「季繳」就被拆成兩行。 */
+.histrow .hleft .t-muted{flex:0 1 auto; white-space:nowrap; overflow:hidden;
+  text-overflow:ellipsis;}
 .chips{display:flex; gap:8px; flex-wrap:wrap;}
 .chipbtn{padding:8px 14px; border-radius:999px; border:1px solid var(--line); background:#fff;
   font-size:14px; font-weight:600; color:#475569; cursor:pointer;}

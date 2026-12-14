@@ -75,14 +75,12 @@ function rentalTeacher(r){
 }
 function planClass(p){ return p==='季繳'?'j':'m'; }
 /* 已上堂數要帶分母。月繳 4 堂上了 3 堂跟季繳 12 堂上了 11 堂都只剩一堂，
-   一樣急 —— 但只寫「3」和「11」看起來差很多，而且全部標紅等於沒分級。
-   措辭不動（還是「已上」），只是把方案堂數當分母寫出來，再加一條細進度條。 */
+   一樣急 —— 但只寫「3」和「11」看起來差很多。
+   措辭不動（還是「已上」），只是把方案堂數當分母寫出來，沒有別的裝飾。 */
 function attHtml(s){
   const total = planSessions(s.plan);
-  const pct = total ? Math.min(100, Math.round(s.attended / total * 100)) : 0;
-  const hot = isDue(s);
-  return `<b class="att-n${hot ? ' t-red' : ''}">${s.attended}</b><span class="att-t"> / ${total}</span>`
-    + `<span class="att-bar${hot ? ' hot' : ''}"><i style="width:${pct}%"></i></span>`;
+  return `<b class="att-n${isDue(s) ? ' t-red' : ''}">${s.attended}</b>`
+    + `<span class="att-t"> / ${total}</span>`;
 }
 
 /* 記繳費要扣的是「剛用完的那一期」，不是新買的那一期。
