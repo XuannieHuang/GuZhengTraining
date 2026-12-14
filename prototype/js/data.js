@@ -22,15 +22,25 @@ function mapBook(r){ return { id:r.id, name:r.name, price:r.price, qty:r.qty||0,
   photo:r.photo_path||'', note:r.note||'', sort:r.sort,
   // 盤點用：byArea 同時是清單上顯示的位置；countedAt 有值＝這一輪點過了
   byArea:r.by_area||null, countedAt:r.counted_at||null,
-  countBase:r.count_base==null?null:r.count_base, countMoveId:r.count_move_id||null,
+  countBase:r.count_base||null, countedAreas:r.counted_areas||[],
+  countMoveId:r.count_move_id||null,
   active:r.active!==false, deleted:!!r.deleted_at }; }
-/* 清單上的位置：「書架 6 · 右教室 5」拆成一段一段，每段各佔一個固定欄位。
-   主位置深色、其他位置灰色；沒盤過就沒有位置。 */
+
+/* 各區的數量才是真相，總數是加總出來的（Sortly、inFlow 都是這個模型）。
+   待上架也算在內 —— 書已經進來了，只是還沒決定放哪。 */
+function areaSum(by){
+  return by ? Object.keys(by).reduce((n, k)=>n + (by[k] || 0), 0) : 0;
+}
+/* 清單上的位置：「書架 6　右教室 5」拆成一段一段，每段各佔一個固定欄位。
+   「書架 6」跟「書架 12」字寬不同，不固定的話第二段每一列都錯開，視線得重找。
+   主位置深色、其他位置灰色、待上架琥珀色；沒盤過就沒有位置。 */
 function bookLocHtml(b){
-  if(!b.byArea) return '<span class="bloc"></span>';
+  if(!b.byArea) return '';
   const segs = BOOK_AREAS.filter(a=>b.byArea[a] != null)
-    .map((a,i)=>`<span class="${i?'s2':'s1'}">${a} ${b.byArea[a]}</span>`);
-  return `<span class="bloc">${segs.join('')}</span>`;
+    .map((a, i)=>`<span class="${i ? 's2' : 's1'}">${a} ${b.byArea[a]}</span>`);
+  if(b.byArea[BOOK_PENDING])
+    segs.push(`<span class="sp">${BOOK_PENDING} ${b.byArea[BOOK_PENDING]}</span>`);
+  return segs.length ? `<span class="bloc">${segs.join('')}</span>` : '';
 }
 /* 課本清單一律照 books.sort（＝盤點表 Excel 的列順序），盤點時手上的紙本
    才對得起來。sort 是空的（App 裡新建、還沒排過的）排在最後面。 */
@@ -38,9 +48,11 @@ function byBookSort(a, b){
   const x = a.sort == null ? Infinity : a.sort, y = b.sort == null ? Infinity : b.sort;
   return x - y || a.name.localeCompare(b.name);
 }
-/* 盤點要走過的三個地方。書不綁定位置 —— 同一本常常分散在兩三個地方，
-   綁上去那個標籤就會說謊。分區純粹是盤點時「別漏點」的動線，最後只看總數。 */
+/* 盤點要走過的三個地方。各區的數量就是真相，課本清單上顯示的位置也是它。 */
 const BOOK_AREAS = ['書架', '右教室', '左教室'];
+/* 進貨時不問放哪 —— 先入帳，位置之後在課本頁歸位。
+   它是 by_area 裡的一個特殊鍵，所以天然計入總數，不必另外開欄位。 */
+const BOOK_PENDING = '待上架';
 function mapRental(r){ return { id:r.id, sid:r.student_id, name:r.renter_name, inst:r.instrument, billing:r.billing,
   pay:r.pay_date, start:r.start_date, due:r.due_date, status:r.status, returned:r.returned_date||null, note:r.note||'' }; }
 

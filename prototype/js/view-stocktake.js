@@ -3,22 +3,28 @@
  * 從設定頁的「📋 盤點」進來（不在導覽裡，跟事件修正同一個模式）。
  *
  * **沒有存檔這個動作。** 填一格，那本的數量當場就更新了 —— 跟核對頁改已上堂數
- * 同一套（樂觀更新、背景送、失敗顯示在進度列）。所以盤到一半隨時可以走，
+ * 同一套（樂觀更新、背景送、失敗顯示在進度列）。盤到一半隨時可以走，
  * 下次回來從還沒點的那邊接著點。進度存在資料庫不是記憶體：
  *
  *   books.counted_at     這一輪點過了沒（null＝還沒點）＝核對頁的 students.checked
- *   books.count_base     這一輪開始前的數量，差異＝qty − count_base
+ *   books.count_base     這一輪開始前的各區分布，差異拿它當基準
+ *   books.counted_areas  這一輪點過哪些區
  *   books.by_area        各區數量，同時就是課本清單上顯示的位置
  *   books.count_move_id  這一輪那筆流水，重填時更新它而不是再寫一筆
  *
- * count_base 一定要另外存：即時存之後 qty 馬上等於合計，沒有基準就看不出
- * 這一輪盤到什麼差異。
+ * **基準是「這一區」不是總數。** 在書架分頁，灰字是「上次書架 6」而不是
+ * 「上次總共 11」—— 不然你老實點到 6 本，會被算成 −5 並標黃。42 本裡那 7 本
+ * 跨兩區以上的，走完三區之前每一本都會這樣叫。所以 count_base 要記整份分布。
+ *
+ * counted_areas 不能省：沒有它就分不出「這一區還沒點」和「這一區點出來是 0」。
+ *
+ * ± 從「這一區上次的數量」起算。從 0 起算的話按一下就跳到 0 或 1，等於白放。
+ * 按錯了點列尾的 ✕，整本退回這一輪開始前。
  *
  * 「完成這一輪」不是存檔，是把進度清掉開新的一輪（＝核對頁的「清除·開始新一梯」），
  * 不按也不會掉資料。按下去先給一張回顧，看這一輪盤出什麼。
  *
- * 一本書常常分散在好幾個地方，所以分三區走（BOOK_AREAS），系統自動加總。
- * 書架順序跟系統順序對不起來，所以搜尋是主要的找法，不是備案。
+ * 書架順序跟系統順序（照盤點表）對不起來，所以搜尋是主要的找法，不是備案。
  */
 
 /* 同步狀態：待送幾筆、哪幾本沒送成功。
@@ -36,21 +42,24 @@ function openStocktake(){
 }
 
 /* ---------- 讀狀態 ---------- */
-function stOn(b){ return !!b.countedAt; }                 // 這一輪點過了
-function stBase(b){ return b.countBase == null ? (b.qty || 0) : b.countBase; }
-function stDiff(b){ return stOn(b) ? (b.qty || 0) - stBase(b) : 0; }
-/* 這一輪還沒點的，欄位一律留白 —— by_area 裡放的是上一輪的分布，
-   直接顯示出來會變成「看起來已經點過了」。 */
-function stAt(b, area){
-  if(!stOn(b)) return null;
-  return b.byArea && b.byArea[area] != null ? b.byArea[area] : null;
+function stOn(b){ return !!b.countedAt; }                      // 這一輪碰過這本
+function stDoneArea(b, area){ return stOn(b) && (b.countedAreas || []).indexOf(area) >= 0; }
+/* 這一區上次幾本 —— ± 的起點、輸入框的灰字、差異的基準 */
+function stBase(b, area){
+  const src = stOn(b) ? b.countBase : b.byArea;
+  return (src && src[area]) || 0;
 }
-function stTouched(b, area){ return stAt(b, area) != null; }
+function stAt(b, area){ return stDoneArea(b, area) ? (b.byArea[area] || 0) : null; }
+function stDiff(b, area){
+  const v = stAt(b, area);
+  return v == null ? null : v - stBase(b, area);
+}
 function stDoneCount(){ return DB.books.filter(stOn).length; }
-function stAreaCount(a){ return DB.books.filter(b=>stTouched(b, a)).length; }
+function stAreaCount(a){ return DB.books.filter(b=>stDoneArea(b, a)).length; }
+function stPending(b){ return (b.byArea && b.byArea[BOOK_PENDING]) || 0; }
 function stAreaNote(b){
-  const parts = BOOK_AREAS.filter(a=>stAt(b, a) != null).map(a=>`${a} ${stAt(b, a)}`);
-  return parts.join(' · ') || null;
+  const by = b.byArea || {};
+  return Object.keys(by).filter(k=>by[k]).map(k=>`${k} ${by[k]}`).join(' · ') || null;
 }
 
 /* ---------- 填一格 ---------- */
@@ -59,26 +68,38 @@ function setStockAt(id, area, v){
   if(!b) return;
   const t = String(v == null ? '' : v).trim();
 
-  // 這一輪第一次碰這本：記下基準，並從空的分布重新算（不沿用上一輪）
-  const first = !stOn(b);
-  if(first){ b.countBase = b.qty || 0; }
-  const by = first ? {} : Object.assign({}, b.byArea || {});
+  // 這一輪第一次碰這本：把當下的分布整份記起來當基準
+  if(!stOn(b)){
+    b.countBase = Object.assign({}, b.byArea || {});
+    b.countedAreas = [];
+  }
+  const by = Object.assign({}, b.byArea || {});
+  const areas = (b.countedAreas || []).slice();
 
-  if(t === '') delete by[area];
-  else { const n = parseInt(t, 10); by[area] = isNaN(n) ? 0 : Math.max(0, n); }
+  if(t === ''){
+    // 清掉這一區＝這一區回到還沒點的狀態，數量退回上次的值
+    const i = areas.indexOf(area);
+    if(i >= 0) areas.splice(i, 1);
+    const old = (b.countBase && b.countBase[area]) || 0;
+    if(old) by[area] = old; else delete by[area];
+  }else{
+    const n = parseInt(t, 10);
+    by[area] = isNaN(n) ? 0 : Math.max(0, n);
+    if(areas.indexOf(area) < 0) areas.push(area);
+  }
 
-  if(Object.keys(by).length){
+  if(areas.length){
     b.byArea = by;
-    b.qty = BOOK_AREAS.reduce((n, a)=>n + (by[a] || 0), 0);
+    b.countedAreas = areas;
     b.countedAt = new Date().toISOString();
   }else{
-    // 整本清空＝取消這一輪對這本的盤點，數量退回開始前。
-    // 位置一起作廢 —— 留著半套（位置是新的、數量是舊的）只會誤導。
-    b.qty = stBase(b);
-    b.byArea = null;
+    // 三區都清掉了＝取消這本的盤點，整本退回這一輪開始前
+    b.byArea = Object.keys(b.countBase || {}).length ? b.countBase : null;
+    b.countedAreas = [];
     b.countedAt = null;
     b.countBase = null;
   }
+  b.qty = areaSum(b.byArea);
   saveStock(b);
   renderStockBody();
 }
@@ -87,7 +108,20 @@ function bumpStockAt(id, area, d){
   const b = DB.books.find(x=>x.id === id);
   if(!b) return;
   const cur = stAt(b, area);
-  setStockAt(id, area, Math.max(0, (cur == null ? 0 : cur) + d));
+  setStockAt(id, area, Math.max(0, (cur == null ? stBase(b, area) : cur) + d));
+}
+
+/* 取消一整本：三區全部清掉 */
+function cancelStock(id){
+  const b = DB.books.find(x=>x.id === id);
+  if(!b || !stOn(b)) return;
+  b.byArea = Object.keys(b.countBase || {}).length ? b.countBase : null;
+  b.countedAreas = [];
+  b.countedAt = null;
+  b.countBase = null;
+  b.qty = areaSum(b.byArea);
+  saveStock(b);
+  renderStockBody();
 }
 
 /* ---------- 送出 ---------- */
@@ -99,7 +133,7 @@ async function saveStock(b){
   renderStockBar();
   try{
     if(!stOn(b)){
-      // 取消這本：流水一起刪掉，不留一筆 qty_after 跟現況不符的紀錄
+      // 取消這本：流水一起刪掉，不留一筆跟現況不符的紀錄
       if(b.countMoveId){
         const { error } = await sb.from('book_moves').delete().eq('id', b.countMoveId);
         if(error) throw error;
@@ -112,14 +146,15 @@ async function saveStock(b){
     }else{
       const { data, error } = await sb.from('book_moves').insert({
         book_id:b.id, kind:'盤點', move_date:today(),
-        qty_before:stBase(b), qty_after:b.qty, note:stAreaNote(b)
+        qty_before:areaSum(b.countBase), qty_after:b.qty, note:stAreaNote(b)
       }).select('id').single();
       if(error) throw error;
       b.countMoveId = data.id;
     }
     const { error:e2 } = await sb.from('books').update({
       qty: b.qty, by_area: b.byArea, counted_at: b.countedAt,
-      count_base: b.countBase, count_move_id: b.countMoveId
+      count_base: b.countBase, counted_areas: b.countedAreas,
+      count_move_id: b.countMoveId
     }).eq('id', b.id);
     if(e2) throw e2;
 
@@ -153,8 +188,9 @@ function finishStocktake(){
   ui.stock.round = {
     n: done.length,
     rest: DB.books.length - done.length,
-    changed: done.filter(b=>stDiff(b) !== 0)
-      .map(b=>({ name:b.name, from:stBase(b), to:b.qty || 0 }))
+    changed: done.filter(b=>b.qty !== areaSum(b.countBase))
+      .map(b=>({ name:b.name, from:areaSum(b.countBase), to:b.qty || 0 })),
+    pending: DB.books.filter(b=>stPending(b)).map(b=>({ name:b.name, n:stPending(b) }))
   };
   ui.stock.view = 'review';
   render();
@@ -162,14 +198,15 @@ function finishStocktake(){
 
 /* 回顧看完才真的清進度。數量早就寫進去了，這一步只是換新的一輪。 */
 async function closeStockRound(){
-  const done = DB.books.filter(stOn);
-  done.forEach(b=>{ b.countedAt = null; b.countBase = null; b.countMoveId = null; });
+  DB.books.filter(stOn).forEach(b=>{
+    b.countedAt = null; b.countBase = null; b.countedAreas = []; b.countMoveId = null;
+  });
   REPORTS.lastCount = today();
   ui.stock.view = 'count';
   ui.stock.round = null;
   render();
   const { error } = await sb.from('books')
-    .update({ counted_at:null, count_base:null, count_move_id:null })
+    .update({ counted_at:null, count_base:null, counted_areas:null, count_move_id:null })
     .not('counted_at', 'is', null);
   if(error) toast('進度沒清乾淨，重新整理一次：' + error.message);
 }
@@ -179,20 +216,22 @@ function setStockArea(a){ ui.stock.area = a; render(); }
 function setStockQ(v){ ui.stock.q = v.trim(); renderStockBody(); }
 
 function stockRowHtml(b){
-  const area = ui.stock.area, on = stOn(b);
-  const v = stAt(b, area), d = stDiff(b);
-  const cls = d < 0 ? 't-red' : (d > 0 ? 't-primary' : 't-muted');
-  return `<div class="st-row ${on && d !== 0 ? 'diff' : ''}">
+  const area = ui.stock.area;
+  const v = stAt(b, area), d = stDiff(b, area), base = stBase(b, area);
+  const cls = d == null || d === 0 ? 't-muted' : (d < 0 ? 't-red' : 't-primary');
+  return `<div class="st-row ${d ? 'diff' : ''}">
     ${bookThumb(b)}
     <div class="name">${b.name}</div>
     <div class="st-stp">
       <button type="button" onclick="bumpStockAt('${b.id}','${area}',-1)" aria-label="減一">−</button>
-      <input type="number" min="0" inputmode="numeric" placeholder="–" value="${v == null ? '' : v}"
-        aria-label="在${area}點到幾本" data-act="stnum" data-id="${b.id}">
+      <input type="number" min="0" inputmode="numeric" placeholder="${base || '–'}"
+        value="${v == null ? '' : v}" aria-label="${b.name} 在${area}點到幾本"
+        data-act="stnum" data-id="${b.id}">
       <button type="button" onclick="bumpStockAt('${b.id}','${area}',1)" aria-label="加一">＋</button>
     </div>
-    <div class="st-sum"><b>合計 ${on ? (b.qty || 0) : '–'}</b>這輪前 ${stBase(b)}</div>
-    <div class="st-diff ${cls}">${!on || d === 0 ? '—' : (d > 0 ? '+' + d : d)}</div>
+    <div class="st-diff ${cls}">${d == null || d === 0 ? '—' : (d > 0 ? '+' + d : d)}</div>
+    ${stOn(b) ? `<button class="st-x" onclick="cancelStock('${b.id}')"
+        aria-label="取消這本" title="取消這本">✕</button>` : '<span></span>'}
   </div>`;
 }
 
@@ -201,8 +240,8 @@ function stocktakeBody(){
   const area = ui.stock.area, q = ui.stock.q;
   const shown = q ? DB.books.filter(b=>b.name.indexOf(q) >= 0) : DB.books;
   if(!shown.length) return `<div class="chk-card"><div class="st-sub all">沒有符合「${q}」的課本</div></div>`;
-  const todo = shown.filter(b=>!stTouched(b, area));
-  const done = shown.filter(b=> stTouched(b, area));
+  const todo = shown.filter(b=>!stDoneArea(b, area));
+  const done = shown.filter(b=> stDoneArea(b, area));
   const h = todo.length
     ? todo.map(stockRowHtml).join('')
       + (done.length ? `<div class="st-sub">${area}已點 ${done.length} 本</div>`
@@ -238,16 +277,22 @@ function stockReviewHtml(){
       <div><b>${r.rest}</b><span>沒碰，不動</span></div>
     </div>
     ${r.changed.length
-      ? `<div class="st-rvlist">${r.changed.map(c=>{
-          const d = c.to - c.from;
-          return `<div class="st-rvrow"><span class="name">${c.name}</span>
-            <span class="mv">${c.from} → <b>${c.to}</b></span>
-            <span class="st-diff ${d < 0 ? 't-red' : 't-primary'}">${d > 0 ? '+' + d : d}</span></div>`;
-        }).join('')}</div>`
+      ? `<div class="st-rvlist"><div class="st-rvsec">數量有變的 ${r.changed.length} 本</div>${
+          r.changed.map(c=>{
+            const d = c.to - c.from;
+            return `<div class="st-rvrow"><span class="name">${c.name}</span>
+              <span class="mv">${c.from} → <b>${c.to}</b></span>
+              <span class="st-diff ${d < 0 ? 't-red' : 't-primary'}">${d > 0 ? '+' + d : d}</span></div>`;
+          }).join('')}</div>`
       : `<div class="st-rvnote">點到的都跟這輪前一樣，沒有差異。</div>`}
+    ${r.pending.length
+      ? `<div class="st-warn"><b>這 ${r.pending.length} 本還掛著待上架</b>
+          剛才盤的時候如果已經把它們數進去了，要去課本頁把待上架歸位，不然會多算。
+          <ul>${r.pending.map(p=>`<li>${p.name}　${p.n} 本</li>`).join('')}</ul></div>`
+      : ''}
     <div class="st-rvnote">數量在你填的當下就存好了，這張只是回顧。
-      按「知道了」清掉進度，下一輪從乾淨的開始。</div>
-    <button class="btn primary block" onclick="closeStockRound()">知道了</button>
+      按「確認」清掉進度，下一輪從乾淨的開始。</div>
+    <button class="btn primary block" onclick="closeStockRound()">確認</button>
   </div>`;
 }
 

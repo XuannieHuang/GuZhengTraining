@@ -102,7 +102,7 @@ async function syncLastPay(sid){
   return last ? 'synced' : 'cleared';
 }
 
-// 編輯後刷新畫面；若學生 modal 開著，重新載入其繳費歷史
+// 編輯後重新整理畫面；若學生 modal 開著，重新載入其繳費歷史
 function refreshAfterPayEdit(){
   render();
   if(ui.smodal && !ui.smodal.isNew && ui.smodal.id){

@@ -3,8 +3,12 @@
  * 版面沿用學生 modal 那一套：
  *   標題即課本名稱（可直接改），桌機分三頁 基本資料／記一筆進貨／紀錄。
  *
- * 數量只有一個真相來源：books.qty 永遠等於 book_moves 最後一筆的 qty_after。
- * 所以「數量」在基本資料裡是唯讀的 —— 要改只能走進貨（這一版）或盤點（第 2 期）。
+ * 數量的真相是各區的數量（books.by_area），qty 永遠等於它們相加 ——
+ * Sortly、inFlow 這些做多地點庫存的都是這個模型。所以「數量」在基本資料裡唯讀，
+ * 要改只能走進貨或盤點。
+ *
+ * 進貨不問放哪：書到了先入帳，數量一律進「待上架」，之後在基本資料那頁按「歸位」
+ * 搬到實際的區。歸位只是換個位置記，總數不動。
  */
 function openBook(id){
   const b = id ? DB.books.find(x=>x.id===id) : null;
@@ -95,8 +99,9 @@ function renderBookModal(){
             <input type="file" accept="image/*" onchange="pickBookPhoto(this)"></label>
           ${m.photo?`<button class="bphoto-del" onclick="bfield('photo','')">移除</button>`:''}
         </div></div>
-      ${m.isNew?'':`<div class="field f-att"><label>數量</label><div class="bqty">${m.qty||0}</div>
-        <div class="fieldhint">數量只能用進貨修改，這裡不直接改</div></div>`}
+      ${m.isNew?'':`<div class="field f-att"><label>放在哪</label>${bookAreaBox(m)}
+        <div class="fieldhint">數量只能靠進貨或盤點改，這裡唯讀。
+          「歸位」是把待上架搬到某一區，總數不變。</div></div>`}
       <div class="field f-note"><label>備註</label><textarea class="inp note-area" rows="2"
         oninput="ui.bmodal.note=this.value">${htmlesc(m.note)}</textarea></div>
       `:''}
@@ -108,6 +113,84 @@ function renderBookModal(){
         <button class="btn primary" onclick="saveBook()">${m.isNew?'新增':'儲存'}</button>
       </div>
     </div></div>`;
+}
+
+/* 各區數量：唯讀的一張小表，待上架那行可以展開歸位。
+   參考 inFlow 的做法 —— 數量 0 的區不顯示，清單只列真的有書的地方。 */
+function bookAreaBox(m){
+  const by = m.byArea || {};
+  const rows = BOOK_AREAS.filter(a=>by[a]).map(a=>
+    `<div class="qrow"><span class="a">${a}</span><span class="n">${by[a]}</span><span></span></div>`);
+  const pend = by[BOOK_PENDING] || 0;
+  if(pend) rows.push(`<div class="qrow pend"><span class="a">${BOOK_PENDING}</span>
+      <span class="n">${pend}</span>
+      <span class="act"><button class="qbtn" type="button" onclick="toggleMove()">${
+        m.moveOn ? '收起' : '歸位'}</button></span></div>`);
+  if(!rows.length) rows.push(`<div class="qrow"><span class="a t-muted">還沒盤過</span>
+      <span class="n">—</span><span></span></div>`);
+  return `<div class="qt">${rows.join('')}
+      <div class="qfoot"><span>合計</span><span class="n">${m.qty||0}</span><span></span></div>
+    </div>${m.moveOn ? moveBoxHtml(m) : ''}`;
+}
+
+function moveBoxHtml(m){
+  const pend = (m.byArea || {})[BOOK_PENDING] || 0;
+  const d = m.moveDraft || {};
+  const used = BOOK_AREAS.reduce((n,a)=>n + (d[a] || 0), 0);
+  const left = pend - used, over = left < 0;
+  return `<div class="movebox">
+    <h5>${BOOK_PENDING} ${pend} 本，要放到哪裡？</h5>
+    ${BOOK_AREAS.map(a=>`<div class="mvrow"><span>${a}</span>
+      <div class="st-stp">
+        <button type="button" onclick="bumpMove('${a}',-1)" aria-label="${a} 減一">−</button>
+        <input type="number" min="0" inputmode="numeric" value="${d[a] || 0}"
+          aria-label="${a} 放幾本" onchange="setMove('${a}', this.value)">
+        <button type="button" onclick="bumpMove('${a}',1)" aria-label="${a} 加一">＋</button>
+      </div></div>`).join('')}
+    <div class="mvleft ${over ? 'over' : ''}">
+      <span>${over ? '超過待上架的本數' : '還沒分配'}</span><b>${left}</b></div>
+    <button class="btn primary block" onclick="doMoveBook()"
+      ${over || used === 0 ? 'disabled' : ''}>確認歸位</button>
+  </div>`;
+}
+
+function toggleMove(){
+  const m = ui.bmodal; if(!m) return;
+  m.moveOn = !m.moveOn;
+  // 預設全部放第一區，多數情況按一下就好
+  m.moveDraft = m.moveOn ? { [BOOK_AREAS[0]]: (m.byArea || {})[BOOK_PENDING] || 0 } : {};
+  renderBookModal();
+}
+function setMove(a, v){
+  const m = ui.bmodal; if(!m) return;
+  m.moveDraft = m.moveDraft || {};
+  m.moveDraft[a] = Math.max(0, parseInt(v, 10) || 0);
+  renderBookModal();
+}
+function bumpMove(a, s){
+  const m = ui.bmodal; if(!m) return;
+  setMove(a, ((m.moveDraft || {})[a] || 0) + s);
+}
+
+/* 歸位：待上架搬到實際的區。總數不動，所以不寫流水也不碰 qty。 */
+async function doMoveBook(){
+  const m = ui.bmodal; if(!m) return;
+  const by = Object.assign({}, m.byArea || {});
+  const pend = by[BOOK_PENDING] || 0;
+  const d = m.moveDraft || {};
+  const used = BOOK_AREAS.reduce((n,a)=>n + (d[a] || 0), 0);
+  if(!used || used > pend) return;
+
+  BOOK_AREAS.forEach(a=>{ if(d[a]) by[a] = (by[a] || 0) + d[a]; });
+  const restPend = pend - used;
+  if(restPend) by[BOOK_PENDING] = restPend; else delete by[BOOK_PENDING];
+
+  const { error } = await sb.from('books').update({ by_area:by }).eq('id', m.id);
+  if(error){ toast('歸位失敗：'+error.message); return; }
+  m.byArea = by; m.moveOn = false; m.moveDraft = {};
+  const b = DB.books.find(x=>x.id === m.id); if(b) b.byArea = by;
+  renderBookModal();
+  toast(restPend ? `已歸位 ${used} 本，還剩 ${restPend} 本待上架` : `已歸位 ${used} 本`);
 }
 
 function bfield(k,v){ ui.bmodal[k]=v; renderBookModal(); }
@@ -142,14 +225,17 @@ async function stockIn(){
   const n=f.n||0;
   if(!n){ toast('請輸入進貨本數'); return; }
   const before=m.qty||0, after=before+n;
+  // 不問放哪 —— 一律進待上架，之後在基本資料那頁歸位
+  const by=Object.assign({}, m.byArea||{});
+  by[BOOK_PENDING]=(by[BOOK_PENDING]||0)+n;
   const { error }=await sb.from('book_moves').insert({
     book_id:m.id, kind:'進貨', move_date:f.date, qty_before:before, qty_after:after,
     note:(f.note||'').trim()||null });
   if(error){ toast('進貨失敗：'+error.message); return; }
-  const { error:e2 }=await sb.from('books').update({ qty:after }).eq('id', m.id);
+  const { error:e2 }=await sb.from('books').update({ qty:after, by_area:by }).eq('id', m.id);
   if(e2){ toast('數量更新失敗：'+e2.message); return; }
-  m.qty=after;
-  const b=DB.books.find(x=>x.id===m.id); if(b) b.qty=after;
+  m.qty=after; m.byArea=by;
+  const b=DB.books.find(x=>x.id===m.id); if(b){ b.qty=after; b.byArea=by; }
   m.stockForm=null; m.stockOn=false;
   toast(`已進貨 ${n} 本　數量 ${before} → ${after}`);
   sb.from('book_moves').select('*').eq('book_id',m.id).then(({data})=>{
@@ -167,6 +253,8 @@ async function saveBook(){
     photo_path:m.photo||null, note:(m.note||'').trim()||null };
   if(m.isNew){
     rec.qty=m.qty||0;
+    // 建檔填的數量跟進貨一樣，先掛待上架
+    if(rec.qty) rec.by_area={ [BOOK_PENDING]: rec.qty };
     // 排在現有清單最後面（順序本身是照盤點表匯入的，見 tools/import_books.py）
     rec.sort=DB.books.reduce((n,b)=>Math.max(n, b.sort||0), 0)+1;
     const { data, error }=await sb.from('books').insert(rec).select().single();

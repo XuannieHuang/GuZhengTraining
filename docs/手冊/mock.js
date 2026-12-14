@@ -62,20 +62,20 @@
 
   const BOOKS = [
     { id:'b1', name:'範例教本 一', price:350, qty:12, sort:1, photo:'', note:'',
-      byArea:{'書架':6,'右教室':6}, countedAt:null, countBase:null, countMoveId:null,
-      active:true, deleted:false },
-    { id:'b2', name:'範例教本 二', price:350, qty:8,  sort:2, photo:'', note:'缺貨中',
-      byArea:{'書架':8}, countedAt:null, countBase:null, countMoveId:null,
-      active:true, deleted:false },
+      byArea:{'書架':6,'右教室':6}, countedAt:null, countBase:null, countedAreas:[],
+      countMoveId:null, active:true, deleted:false },
+    { id:'b2', name:'範例教本 二', price:350, qty:11, sort:2, photo:'', note:'缺貨中',
+      byArea:{'書架':8,'待上架':3}, countedAt:null, countBase:null, countedAreas:[],
+      countMoveId:null, active:true, deleted:false },
     { id:'b3', name:'範例教本 三', price:380, qty:6,  sort:3, photo:'', note:'',
-      byArea:{'書架':2,'左教室':4}, countedAt:null, countBase:null, countMoveId:null,
-      active:true, deleted:false },
+      byArea:{'書架':2,'左教室':4}, countedAt:null, countBase:null, countedAreas:[],
+      countMoveId:null, active:true, deleted:false },
     { id:'b4', name:'範例入門',   price:420, qty:5,  sort:4, photo:'', note:'',
-      byArea:{'書架':5}, countedAt:null, countBase:null, countMoveId:null,
-      active:true, deleted:false },
+      byArea:{'書架':5}, countedAt:null, countBase:null, countedAreas:[],
+      countMoveId:null, active:true, deleted:false },
     { id:'b5', name:'範例練習簿', price:180, qty:0,  sort:5, photo:'', note:'待補貨',
-      byArea:null, countedAt:null, countBase:null, countMoveId:null,
-      active:true, deleted:false },
+      byArea:null, countedAt:null, countBase:null, countedAreas:[],
+      countMoveId:null, active:true, deleted:false },
   ];
 
   const PLAN_ROWS = [
