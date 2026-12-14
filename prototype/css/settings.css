@@ -68,6 +68,16 @@
 .st-sub{padding:7px 12px; background:var(--bg); border-top:1px solid var(--line);
   border-bottom:1px solid var(--line); font-size:12px; font-weight:700; color:var(--muted);}
 .st-sub.all{border-top:0; color:var(--primary-d); text-align:center;}
+/* 「不在這一區」那一段收合成一行。展開後標籤不變、只轉箭頭（disclosure 的慣例），
+   數量獨立靠右。 */
+.st-fold{display:flex; align-items:center; gap:7px; width:100%; text-align:left;
+  border:0; border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+  padding:9px 12px; background:var(--bg); font:inherit; font-size:12px; font-weight:700;
+  color:var(--muted); cursor:pointer; font-family:inherit;}
+.st-fold:active{background:var(--tint); color:var(--primary-d);}
+.st-fold .car{font-size:9px; transition:transform .15s;}
+.st-fold.open .car{transform:rotate(90deg);}
+.st-fold .cnt{margin-left:auto; font-weight:400; font-variant-numeric:tabular-nums;}
 
 /* 進度列：走到哪、送出去了沒，一直在眼前。
    失敗不是跳一下就消失的 toast —— 連填幾十格時那種提示很容易錯過。 */

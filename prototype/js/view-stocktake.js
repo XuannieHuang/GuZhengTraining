@@ -35,7 +35,7 @@ const STOCK_QUEUED = {};     // book_id -> 送完後還要再送一次（連打�
 
 function openStocktake(){
   ui.screen = 'stocktake';
-  ui.stock = { area: BOOK_AREAS[0], q: '', view: 'count', round: null };
+  ui.stock = { area: BOOK_AREAS[0], q: '', view: 'count', round: null, fold: true };
   STOCK_SYNC = { pending: 0, failed: [] };
   loadBookPhotos().then(render);
   render();
@@ -54,6 +54,8 @@ function stDiff(b, area){
   const v = stAt(b, area);
   return v == null ? null : v - stBase(b, area);
 }
+/* 上次這一區有沒有書 —— 決定排在第 1 段還是收合起來的第 2 段 */
+function stHere(b, area){ return stBase(b, area) > 0; }
 function stDoneCount(){ return DB.books.filter(stOn).length; }
 function stAreaCount(a){ return DB.books.filter(b=>stDoneArea(b, a)).length; }
 function stPending(b){ return (b.byArea && b.byArea[BOOK_PENDING]) || 0; }
@@ -212,7 +214,9 @@ async function closeStockRound(){
 }
 
 /* ---------- 畫面 ---------- */
-function setStockArea(a){ ui.stock.area = a; render(); }
+/* 換一區就重新收合 —— 新的一區又是一批「不在這裡」的書 */
+function setStockArea(a){ ui.stock.area = a; ui.stock.fold = true; render(); }
+function toggleStockFold(){ ui.stock.fold = !ui.stock.fold; renderStockBody(); }
 function setStockQ(v){ ui.stock.q = v.trim(); renderStockBody(); }
 
 function stockRowHtml(b){
@@ -235,18 +239,40 @@ function stockRowHtml(b){
   </div>`;
 }
 
+/* 三段：上次在這一區的（要找的就是這些）→ 不在這一區的（收合）→ 這一輪已點的。
+   右教室只有 5 本、左教室 2 本，不這樣排就得從 42 本裡一路捲著撈。
+   書架 40 本都在，所以第 1 段本來就是幾乎全部，看起來跟以前一樣。 */
 function stocktakeBody(){
   if(!DB.books.length) return `<div class="empty">尚未建立課本</div>`;
   const area = ui.stock.area, q = ui.stock.q;
-  const shown = q ? DB.books.filter(b=>b.name.indexOf(q) >= 0) : DB.books;
-  if(!shown.length) return `<div class="chk-card"><div class="st-sub all">沒有符合「${q}」的課本</div></div>`;
-  const todo = shown.filter(b=>!stDoneArea(b, area));
-  const done = shown.filter(b=> stDoneArea(b, area));
-  const h = todo.length
-    ? todo.map(stockRowHtml).join('')
-      + (done.length ? `<div class="st-sub">${area}已點 ${done.length} 本</div>`
-                       + done.map(stockRowHtml).join('') : '')
-    : `<div class="st-sub all">${area}這些都點過了 🎉</div>` + done.map(stockRowHtml).join('');
+
+  // 搜尋時不分段 —— 跳著找本來就是搜尋的工作
+  if(q){
+    const hit = DB.books.filter(b=>b.name.indexOf(q) >= 0);
+    return `<div class="chk-card">${hit.length
+      ? `<div class="st-sub">符合「${q}」的 ${hit.length} 本</div>` + hit.map(stockRowHtml).join('')
+      : `<div class="st-sub all">沒有符合「${q}」的課本</div>`}</div>`;
+  }
+
+  const done = DB.books.filter(b=> stDoneArea(b, area));
+  const todo = DB.books.filter(b=>!stDoneArea(b, area));
+  const here = todo.filter(b=> stHere(b, area));
+  const away = todo.filter(b=>!stHere(b, area));
+
+  let h;
+  if(here.length)      h = here.map(stockRowHtml).join('');
+  else if(done.length) h = `<div class="st-sub all">${area}這幾本都點過了 🎉</div>`;
+  else                 h = `<div class="st-sub all">上次沒有書放在${area}</div>`;
+
+  // 書會被移動，所以不能藏起來 —— 收合成一行，按一下展開
+  if(away.length){
+    h += `<button class="st-fold ${ui.stock.fold ? '' : 'open'}" type="button"
+      onclick="toggleStockFold()" aria-expanded="${!ui.stock.fold}">
+      <span class="car">▶</span>不在${area}<span class="cnt">${away.length} 本</span></button>`;
+    if(!ui.stock.fold) h += away.map(stockRowHtml).join('');
+  }
+  if(done.length) h += `<div class="st-sub">${area}已點 ${done.length} 本</div>`
+    + done.map(stockRowHtml).join('');
   return `<div class="chk-card">${h}</div>`;
 }
 
